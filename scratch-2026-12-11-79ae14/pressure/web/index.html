@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pressure – practice board</title>
+<style>
+  :root {
+    --bg: #16191f; --panel: #1f242c; --line: #2c333d; --text: #e6e9ee; --muted: #8a94a3;
+    --light: #dfe3e8; --dark: #7b8fa6; --accent: #f2a541; --good: #5cc28a; --bad: #e0605e;
+    --sq: min(9.2vh, 74px);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 "Segoe UI", system-ui, sans-serif; }
+  .wrap { display: flex; gap: 24px; padding: 20px; justify-content: center; align-items: flex-start; flex-wrap: wrap; }
+  .left { display: flex; flex-direction: column; gap: 8px; }
+  .bar { display: flex; justify-content: space-between; align-items: center; height: 44px; }
+  .who { font-weight: 600; display: flex; align-items: center; gap: 8px; }
+  .who small { color: var(--muted); font-weight: 400; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); opacity: 0; transition: opacity .2s; }
+  .dot.on { opacity: 1; animation: pulse 1s infinite; }
+  @keyframes pulse { 50% { opacity: .3; } }
+  .clock { font: 600 26px/1 "Consolas", monospace; padding: 8px 14px; border-radius: 6px; background: #2a3039; color: var(--muted); min-width: 120px; text-align: right; }
+  .clock.active { background: var(--text); color: #111; }
+  .clock.low.active { background: var(--bad); color: #fff; }
+  #board { display: grid; grid-template-columns: repeat(8, var(--sq)); grid-template-rows: repeat(8, var(--sq));
+           border-radius: 4px; overflow: hidden; user-select: none; touch-action: none; box-shadow: 0 8px 30px #0007; }
+  .sq { position: relative; display: flex; align-items: center; justify-content: center; }
+  .sq.l { background: var(--light); } .sq.d { background: var(--dark); }
+  .sq.last::before, .sq.sel::before, .sq.check::before { content: ""; position: absolute; inset: 0; }
+  .sq.last::before { background: rgba(242, 165, 65, .42); }
+  .sq.sel::before { background: rgba(70, 150, 255, .45); }
+  .sq.check::before { background: radial-gradient(circle, rgba(224,96,94,.95) 20%, rgba(224,96,94,0) 70%); }
+  .sq.target::after { content: ""; position: absolute; width: 28%; height: 28%; border-radius: 50%; background: rgba(20,30,40,.35); }
+  .sq.target.cap::after { width: 86%; height: 86%; background: none; border: 5px solid rgba(20,30,40,.35); }
+  .coord { position: absolute; font-size: 11px; font-weight: 700; opacity: .7; }
+  .coord.r { top: 2px; left: 4px; } .coord.f { bottom: 1px; right: 4px; }
+  .sq.l .coord { color: var(--dark); } .sq.d .coord { color: var(--light); }
+  .pc { position: relative; z-index: 1; font-size: calc(var(--sq) * .78); line-height: 1; cursor: default;
+        font-family: "Segoe UI Symbol", "DejaVu Sans", sans-serif; font-variant-emoji: text; }
+  .pc.w { color: #fff; text-shadow: 0 0 2px #000, 0 0 1px #000, 0 2px 3px #0006; }
+  .pc.b { color: #1b1e24; text-shadow: 0 0 2px #fff8, 0 2px 3px #0005; }
+  .pc.mine { cursor: grab; } .pc.hidden { opacity: .25; }
+  #ghost { position: fixed; pointer-events: none; z-index: 10; transform: translate(-50%, -50%); display: none; }
+  .right { width: 380px; display: flex; flex-direction: column; gap: 14px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px; }
+  .card h3 { margin: 0 0 10px; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  label { display: block; margin: 8px 0 4px; color: var(--muted); font-size: 12px; }
+  select, input[type=number] { width: 100%; background: #14181e; color: var(--text); border: 1px solid var(--line); border-radius: 5px; padding: 6px 8px; }
+  .row { display: flex; gap: 10px; align-items: center; }
+  .row input[type=range] { flex: 1; accent-color: var(--accent); }
+  .row output { width: 44px; text-align: right; font-variant-numeric: tabular-nums; }
+  .hint { color: var(--muted); font-size: 12px; margin-top: 4px; }
+  button { background: var(--accent); color: #1a1a1a; border: 0; border-radius: 6px; padding: 9px 14px; font-weight: 700; cursor: pointer; }
+  button.ghost { background: transparent; color: var(--text); border: 1px solid var(--line); font-weight: 500; }
+  .btns { display: flex; gap: 8px; margin-top: 12px; }
+  #status { font-weight: 600; min-height: 20px; }
+  #status.end { color: var(--accent); }
+  #moves { max-height: 150px; overflow-y: auto; font-variant-numeric: tabular-nums; display: grid; grid-template-columns: 36px 1fr 1fr; gap: 2px 8px; }
+  #moves .n { color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th { text-align: left; color: var(--muted); font-weight: 500; padding: 3px 4px; border-bottom: 1px solid var(--line); }
+  td { padding: 3px 4px; border-bottom: 1px solid #262c35; }
+  tr.picked td { color: var(--accent); font-weight: 700; }
+  .tags { color: var(--muted); font-size: 11.5px; }
+  .meta { color: var(--muted); font-size: 12px; margin-bottom: 6px; }
+  #promo { position: fixed; inset: 0; background: #0009; display: none; align-items: center; justify-content: center; z-index: 20; }
+  #promo div { background: var(--panel); padding: 12px; border-radius: 8px; display: flex; gap: 8px; }
+  #promo span { font-size: 54px; cursor: pointer; padding: 4px 10px; border-radius: 6px; background: var(--light); color: #111; font-family: "Segoe UI Symbol", sans-serif; }
+  #err { color: var(--bad); font-size: 12px; }
+  .switch { display: flex; gap: 6px; align-items: center; color: var(--muted); font-size: 12px; margin-top: 8px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="left">
+    <div class="bar"><div class="who"><span id="topName"></span><span class="dot" id="topDot"></span></div><div class="clock" id="topClock">5:00</div></div>
+    <div id="board"></div>
+    <div class="bar"><div class="who"><span id="botName"></span><span class="dot" id="botDot"></span></div><div class="clock" id="botClock">5:00</div></div>
+  </div>
+
+  <div class="right">
+    <div class="card">
+      <div id="status"></div>
+      <div class="hint" id="saved"></div>
+      <div id="err"></div>
+      <div class="btns"><button class="ghost" id="resign">Resign</button><button class="ghost" id="allNotes">All notes</button></div>
+    </div>
+
+    <div class="card">
+      <h3>New game</h3>
+      <label>You play</label>
+      <select id="color">
+        <option value="white">White</option><option value="black">Black</option>
+        <option value="random">Random</option><option value="watch">Watch it play itself</option>
+      </select>
+      <label>Time control</label>
+      <select id="tc">
+        <option value="60,0">1+0 Bullet</option><option value="120,1">2+1 Bullet</option>
+        <option value="180,0">3+0 Blitz</option><option value="180,2">3+2 Blitz</option>
+        <option value="300,0" selected>5+0 Blitz</option><option value="600,0">10+0 Rapid</option>
+        <option value="900,10">15+10 Rapid</option><option value="1800,0">30+0 Classical</option>
+      </select>
+      <label>Elo</label>
+      <div class="row"><input type="range" id="rating" min="800" max="2400" step="50" value="1500"><output id="ratingOut"></output></div>
+      <div class="hint">Most human between 1100 and 1900. Outside that range it's an estimate.</div>
+      <label>Aggression</label>
+      <div class="row"><input type="range" id="aggression" min="0" max="100" value="60"><output id="aggressionOut"></output></div>
+      <label>Sloppiness</label>
+      <div class="row"><input type="range" id="sloppiness" min="0" max="100" value="40"><output id="sloppinessOut"></output></div>
+      <div class="hint">Gets worse on its own when its clock runs low.</div>
+      <div class="btns"><button id="start">Start game</button></div>
+    </div>
+
+    <div class="card">
+      <h3>Moves</h3>
+      <div id="moves"></div>
+    </div>
+
+    <div class="card">
+      <h3>Engine's last decision</h3>
+      <div class="switch"><input type="checkbox" id="showNotes" checked><label for="showNotes" style="margin:0">Show while playing (turn off for real practice)</label></div>
+      <div id="note" class="hint">No moves yet.</div>
+    </div>
+  </div>
+</div>
+<div id="ghost" class="pc"></div>
+<div id="promo"><div></div></div>
+
+<script>
+const GLYPH = { k: "♚", q: "♛", r: "♜", b: "♝", n: "♞", p: "♟" };
+const VS = "︎";  // keep chess symbols as text, not emoji
+const $ = id => document.getElementById(id);
+let S = null, gotAt = 0, sel = null, drag = null, lastFen = "", lastSel = null;
+
+function sqName(f, r) { return "abcdefgh"[f] + (r + 1); }
+function parseFen(fen) {
+  const map = {}; const rows = fen.split(" ")[0].split("/");
+  rows.forEach((row, i) => { let f = 0; for (const ch of row) {
+    if (/\d/.test(ch)) f += +ch; else { map[sqName(f, 7 - i)] = ch; f++; } } });
+  return map;
+}
+function fmt(t) {
+  t = Math.max(0, t);
+  if (t < 20) return Math.floor(t / 60) + ":" + String(Math.floor(t % 60)).padStart(2, "0") + "." + Math.floor((t * 10) % 10);
+  t = Math.ceil(t); return Math.floor(t / 60) + ":" + String(t % 60).padStart(2, "0");
+}
+function flipped() { return S && S.human === "black"; }
+function targetsFrom(from) { return S.legal.filter(u => u.startsWith(from)).map(u => u.slice(2, 4)); }
+
+function renderBoard() {
+  const pos = parseFen(S.fen), b = $("board"); b.innerHTML = "";
+  const targets = sel ? targetsFrom(sel) : [];
+  for (let i = 0; i < 64; i++) {
+    const row = Math.floor(i / 8), col = i % 8;
+    const r = flipped() ? row : 7 - row, f = flipped() ? 7 - col : col;
+    const name = sqName(f, r), d = document.createElement("div");
+    d.className = "sq " + ((f + r) % 2 ? "l" : "d"); d.dataset.sq = name;
+    if (S.last && (S.last.slice(0, 2) === name || S.last.slice(2, 4) === name)) d.classList.add("last");
+    if (sel === name) d.classList.add("sel");
+    if (S.check === name) d.classList.add("check");
+    if (targets.includes(name)) { d.classList.add("target"); if (pos[name]) d.classList.add("cap"); }
+    if (col === 0) d.insertAdjacentHTML("beforeend", `<span class="coord r">${r + 1}</span>`);
+    if (row === 7) d.insertAdjacentHTML("beforeend", `<span class="coord f">${"abcdefgh"[f]}</span>`);
+    const p = pos[name];
+    if (p) {
+      const white = p === p.toUpperCase(), el = document.createElement("span");
+      el.className = "pc " + (white ? "w" : "b");
+      if (S.legal.some(u => u.startsWith(name))) el.classList.add("mine");
+      if (drag && drag.from === name) el.classList.add("hidden");
+      el.textContent = GLYPH[p.toLowerCase()] + VS; d.appendChild(el);
+    }
+    b.appendChild(d);
+  }
+}
+
+function renderClocks() {
+  if (!S) return;
+  const el = S.running ? (performance.now() - gotAt) / 1000 : 0;
+  const t = { white: S.clocks.white, black: S.clocks.black };
+  if (S.running && !S.result) t[S.turn] -= el;
+  const bottom = S.human === "black" ? "black" : "white", top = bottom === "white" ? "black" : "white";
+  for (const [id, side] of [["botClock", bottom], ["topClock", top]]) {
+    const c = $(id); c.textContent = fmt(t[side]);
+    c.classList.toggle("active", !S.result && S.turn === side);
+    c.classList.toggle("low", t[side] < 20);
+  }
+}
+
+function renderPanel() {
+  const bot = `Pressure <small>${S.opts.rating}</small>`;
+  const bottom = S.human === "black" ? "black" : "white";
+  $("botName").innerHTML = S.human ? "You" : bot;
+  $("topName").innerHTML = bot;
+  const botTurnTop = S.thinking && S.turn !== bottom, botTurnBottom = S.thinking && !S.human && S.turn === bottom;
+  $("topDot").classList.toggle("on", botTurnTop);
+  $("botDot").classList.toggle("on", botTurnBottom);
+  let st;
+  if (S.result) st = `Game over: ${S.result} (${S.reason})`;
+  else if (S.human && S.turn === S.human) st = "Your move";
+  else st = "Pressure is thinking…";
+  $("status").textContent = st; $("status").classList.toggle("end", !!S.result);
+  $("saved").textContent = S.saved ? `Saved with notes: ${S.saved}` : "";
+  $("err").textContent = S.error || "";
+  $("resign").textContent = S.human ? "Resign" : "Stop";
+  let mv = "";
+  for (let i = 0; i < S.moves.length; i += 2)
+    mv += `<span class="n">${i / 2 + 1}.</span><span>${S.moves[i]}</span><span>${S.moves[i + 1] || ""}</span>`;
+  const box = $("moves"); if (box.innerHTML !== mv) { box.innerHTML = mv; box.scrollTop = box.scrollHeight; }
+  renderNote();
+}
+
+function noteHtml(n) {
+  const rows = n.rows.map(r => `<tr class="${r.picked ? "picked" : ""}"><td>${r.san}</td><td>${r.human}%</td>
+    <td>${r.eval >= 0 ? "+" : ""}${r.eval.toFixed(2)}</td><td>${r.chance}%</td><td class="tags">${r.tags.join(", ")}</td></tr>`).join("");
+  return `<div class="meta">${n.move_no}. ${n.side}: <b>${n.san}</b>, thought ${n.think}s, time pressure ${n.pressure}%</div>
+    <table><tr><th>Move</th><th>Human</th><th>Eval</th><th>Chance</th><th></th></tr>${rows}</table>`;
+}
+function renderNote() {
+  const show = $("showNotes").checked || S.result || !S.human;
+  $("note").innerHTML = !S.note ? "No moves yet." : show ? noteHtml(S.note) : "Hidden while you play.";
+}
+
+async function poll() {
+  try {
+    const r = await fetch("/state"); S = await r.json(); gotAt = performance.now();
+    if (sel && !S.legal.some(u => u.startsWith(sel))) sel = null;
+    if (S.fen !== lastFen || sel !== lastSel) { renderBoard(); lastFen = S.fen; lastSel = sel; }
+    renderPanel();
+  } catch (e) { $("err").textContent = "Lost connection to the app. Is its window still open?"; }
+}
+
+async function sendMove(uci) {
+  sel = null;
+  const r = await fetch("/move", { method: "POST", body: JSON.stringify({ uci }) });
+  if (!r.ok) $("err").textContent = (await r.json()).error;
+  await poll();
+}
+function tryMove(from, to) {
+  const opts = S.legal.filter(u => u.slice(0, 4) === from + to);
+  if (!opts.length) return false;
+  if (opts.length === 1) { sendMove(opts[0]); return true; }
+  const white = S.human === "white", box = $("promo").firstElementChild; box.innerHTML = "";
+  for (const p of ["q", "r", "b", "n"]) {
+    const s = document.createElement("span"); s.textContent = GLYPH[p] + VS;
+    s.style.color = white ? "#fff" : "#111"; s.style.textShadow = white ? "0 0 2px #000" : "none";
+    s.onclick = () => { $("promo").style.display = "none"; sendMove(from + to + p); };
+    box.appendChild(s);
+  }
+  $("promo").style.display = "flex"; return true;
+}
+
+function sqAt(x, y) { const el = document.elementFromPoint(x, y); const s = el && el.closest(".sq"); return s ? s.dataset.sq : null; }
+$("board").addEventListener("pointerdown", e => {
+  if (!S) return; const name = sqAt(e.clientX, e.clientY); if (!name) return;
+  if (sel && sel !== name && tryMove(sel, name)) return;
+  if (S.legal.some(u => u.startsWith(name))) {
+    sel = name; drag = { from: name };
+    const g = $("ghost"), pc = parseFen(S.fen)[name];
+    g.textContent = GLYPH[pc.toLowerCase()] + VS; g.className = "pc " + (pc === pc.toUpperCase() ? "w" : "b");
+    g.style.left = e.clientX + "px"; g.style.top = e.clientY + "px"; g.style.display = "block";
+    renderBoard(); lastSel = sel;
+  } else { sel = null; renderBoard(); lastSel = sel; }
+});
+window.addEventListener("pointermove", e => { if (drag) { $("ghost").style.left = e.clientX + "px"; $("ghost").style.top = e.clientY + "px"; } });
+window.addEventListener("pointerup", e => {
+  if (!drag) return; const from = drag.from; drag = null; $("ghost").style.display = "none";
+  const to = sqAt(e.clientX, e.clientY);
+  if (!(to && to !== from && tryMove(from, to))) renderBoard();
+});
+
+for (const id of ["rating", "aggression", "sloppiness"]) {
+  const upd = () => $(id + "Out").textContent = $(id).value; $(id).addEventListener("input", upd); upd();
+}
+$("showNotes").addEventListener("change", () => S && renderNote());
+$("start").onclick = async () => {
+  const [base, inc] = $("tc").value.split(",").map(Number);
+  sel = null; lastFen = "";
+  await fetch("/new", { method: "POST", body: JSON.stringify({ color: $("color").value, base, inc,
+    rating: +$("rating").value, aggression: +$("aggression").value, sloppiness: +$("sloppiness").value }) });
+  poll();
+};
+$("resign").onclick = async () => { await fetch("/resign", { method: "POST" }); poll(); };
+$("allNotes").onclick = async () => {
+  const notes = await (await fetch("/notes")).json();
+  const w = window.open("", "_blank");
+  w.document.write(`<title>Engine notes</title><body style="font:13px Segoe UI;background:#16191f;color:#e6e9ee;padding:16px">` +
+    (notes.length ? notes.map(noteHtml).join("<hr style='border-color:#2c333d'>") : "No engine moves yet.") +
+    `<style>table{border-collapse:collapse}td,th{padding:2px 8px;text-align:left}tr.picked{color:#f2a541;font-weight:700}.tags,.meta{color:#8a94a3}</style>`);
+};
+setInterval(poll, 250); setInterval(renderClocks, 100); poll();
+</script>
+</body>
+</html>

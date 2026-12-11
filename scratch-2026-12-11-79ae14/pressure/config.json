@@ -1,0 +1,11 @@
+{
+  "lc0": "engines/lc0/lc0.exe",
+  "maia_dir": "engines/maia",
+  "patricia": "engines/patricia_v3.exe",
+  "defaults": {
+    "Rating": 1500,
+    "Aggression": 60,
+    "Sloppiness": 40,
+    "ThinkMs": 150
+  }
+}

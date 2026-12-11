@@ -1,0 +1,10 @@
+[Event "Pressure practice 5+0"]
+[Site "?"]
+[Date "2026.12.11"]
+[Round "?"]
+[White "You"]
+[Black "Pressure 1500"]
+[Result "0-1"]
+[Termination "checkmate"]
+
+1. e4 g6 2. f4 Bg7 3. Nc3 Bxc3 4. dxc3 c6 5. b4 e6 6. c4 Nf6 7. b5 Nxe4 8. Qf3 Qa5+ 9. c3 f5 10. g4 cxb5 11. gxf5 exf5 12. Bd3 Qxc3+ 13. Ke2 Qxa1 14. Qxe4+ fxe4 15. Bxe4 Qxa2+ 16. Kd1 Qxc4 17. Ne2 Qxe4 18. Rf1 Qd3+ 19. Ke1 O-O 20. h4 Re8 21. Kf2 Rxe2+ 22. Kg1 Qg3+ 23. Kh1 Qh2# 0-1
